@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>股市大亨 Pro | 專業模擬投資遊戲</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Noto+Sans+TC:wght@400;700&family=JetBrains+Mono&display=swap');
+
+        :root {
+            --bg-dark: #020617;
+            --panel-bg: #0f172a;
+            --neon-cyan: #22d3ee;
+            --neon-pink: #f43f5e;
+            --neon-green: #10b981;
+            --text-main: #f8fafc;
+        }
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .font-tech { font-family: 'Orbitron', sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 0.75rem;
+        }
+
+        #chart-wrapper {
+            position: relative;
+            width: 100%;
+            height: 350px;
+            background: #020617;
+            border-radius: 0.5rem;
+            cursor: crosshair;
+        }
+
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+
+        @keyframes slideIn {
+            from { transform: translateX(20px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .news-item { animation: slideIn 0.3s ease-out forwards; }
+        
+        .btn-action {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-action:active {
+            transform: scale(0.95);
+        }
+
+        @keyframes stress-flicker {
+            0%, 100% { opacity: 1; color: #f43f5e; text-shadow: 0 0 10px #f43f5e, 0 0 20px #9f1239; transform: scale(1); }
+            50% { opacity: 0.7; color: #ffffff; text-shadow: none; transform: scale(1.05); }
+            2% { transform: translate(2px, 1px) rotate(0.5deg); }
+            4% { transform: translate(-1px, -2px) rotate(-0.5deg); }
+        }
+        .stress-text {
+            animation: stress-flicker 2s infinite ease-in-out;
+            letter-spacing: 0.2em;
+            font-weight: 900;
+        }
+
+        @keyframes pulse-warning {
+            0%, 100% { opacity: 1; text-shadow: 0 0 8px rgba(244, 63, 94, 0.6); }
+            50% { opacity: 0.7; text-shadow: none; }
+        }
+        .animate-pulse-warning {
+            animation: pulse-warning 1.5s infinite;
+        }
+
+        .btn-disabled {
+            background-color: #334155 !important;
+            color: #94a3b8 !important;
+            cursor: not-allowed !important;
+            opacity: 0.6;
+            border-color: transparent !important;
+        }
+        
+        /* 封面專用樣式 */
+        .cover-card {
+            transition: all 0.3s ease;
+        }
+        .cover-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px -5px rgba(34, 211, 238, 0.15);
+            border-color: rgba(34, 211, 238, 0.5);
+        }
+    </style>
+</head>
+<body class="flex flex-col relative">
+
+    <div id="intro-cover" class="fixed inset-0 z-[300] bg-slate-950 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-black flex flex-col items-center pt-16 pb-12 overflow-y-auto transition-opacity duration-700">
+        
+        <div class="text-center mb-10 animate-[slideIn_0.8s_ease-out]">
+            <h1 class="text-6xl font-tech tracking-tighter text-cyan-400 mb-2 drop-shadow-[0_0_15px_rgba(34,211,238,0.4)]">Financial<span class="text-white"> Analytics </span></h1>
+            <p class="text-slate-400 tracking-widest text-sm uppercase"><i class="fa-solid fa-satellite-dish mr-2 animate-pulse">透視理財</i></p>
+        </div>
+
+        <div class="w-full max-w-5xl px-6 mb-12">
+            <h2 class="text-slate-500 text-xs font-bold uppercase tracking-widest mb-4 border-b border-slate-800 pb-2">可交易標的情報庫 (點擊查看詳情)</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="cover-stock-grid">
+                </div>
+        </div>
+
+        <button onclick="startGame()" class="px-12 py-4 bg-cyan-600/20 border border-cyan-500 hover:bg-cyan-500 hover:text-slate-950 text-cyan-400 font-bold rounded-lg text-xl tracking-widest shadow-[0_0_15px_rgba(34,211,238,0.2)] hover:shadow-[0_0_25px_rgba(34,211,238,0.6)] transition-all font-tech uppercase">
+           開始遊戲 <i class="fa-solid fa-arrow-right-to-bracket ml-2"></i>
+        </button>
+    </div>
+
+    <div id="cover-stock-modal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-[400] hidden items-center justify-center opacity-0 transition-opacity duration-300">
+    <div class="glass-panel p-0 w-[800px] max-w-[95%] flex flex-col transform scale-95 transition-transform duration-300 shadow-2xl border border-cyan-900 overflow-hidden" id="cover-modal-content">
+        <div class="p-6 border-b border-slate-800 bg-slate-900/50 flex justify-between items-start">
+            <div>
+                <span id="cover-modal-id" class="text-sm font-mono text-cyan-400 bg-cyan-400/10 px-3 py-1 rounded">TECH</span>
+                <h3 id="cover-modal-name" class="text-3xl font-bold text-white mt-3">股票名稱</h3>
+            </div>
+            <button onclick="closeCoverModal()" class="text-slate-500 hover:text-white transition"><i class="fa-solid fa-xmark text-2xl"></i></button>
+        </div>
+        
+        <div class="p-8 flex flex-col gap-6">
+            <div>
+                <h4 class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-3"><i class="fa-solid fa-building mr-2"></i> 企業簡介</h4>
+                <p id="cover-modal-desc" class="text-base text-slate-300 leading-relaxed bg-slate-900/40 p-4 rounded border border-slate-800"></p>
+            </div>
+            
+            <div>
+                <h4 class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-3"><i class="fa-solid fa-newspaper mr-2"></i> 市場情報預覽</h4>
+                <div id="cover-modal-news" class="flex flex-col gap-3 max-h-[400px] overflow-y-auto pr-2">
+                    </div>
+            </div>
+        </div>
+    </div>
+</div>
+    <header class="h-16 border-b border-slate-800 flex items-center px-6 justify-between bg-slate-950/50">
+        <div class="flex items-center gap-4">
+            <span class="text-xl font-bold font-tech tracking-tighter text-cyan-400">Financial <span class="text-white">Analytics</span></span>
+            <div class="h-8 w-[1px] bg-slate-700"></div>
+            <div class="flex flex-col">
+                <span class="text-[10px] text-slate-500 uppercase tracking-widest">遊戲時間 (1s = 1m)</span>
+                <span id="game-date" class="font-mono text-sm text-cyan-200">2024-01-01 09:00</span>
+            </div>
+        </div>
+
+        <div class="absolute left-1/2 -translate-x-1/2">
+            <span class="stress-text italic text-lg select-none">只要不虧就是賺</span>
+        </div>
+
+        <div class="flex items-center gap-6">
+            <div class="flex items-center bg-slate-900 rounded-lg p-1 border border-slate-700">
+                <button onclick="setGameSpeed(0)" id="speed-0" class="px-3 py-1 rounded text-xs hover:bg-slate-800 transition">暫停</button>
+                <button onclick="setGameSpeed(1)" id="speed-1" class="px-3 py-1 rounded text-xs hover:bg-slate-800 transition active bg-cyan-600">1x</button>
+                <button onclick="setGameSpeed(5)" id="speed-5" class="px-3 py-1 rounded text-xs hover:bg-slate-800 transition">5x</button>
+                <button onclick="setGameSpeed(20)" id="speed-20" class="px-3 py-1 rounded text-xs hover:bg-slate-800 transition">20x</button>
+            </div>
+
+            <div class="flex gap-4 items-center">
+                <div class="text-right">
+                    <div class="text-[10px] text-slate-500">可用現金</div>
+                    <div id="cash-display" class="font-tech text-emerald-400 text-lg">$10,000.00</div>
+                </div>
+                <div class="text-right">
+                    <div class="text-[10px] text-slate-500">總資產</div>
+                    <div id="networth-display" class="font-tech text-cyan-400 text-lg">$10,000.00</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="flex-1 flex overflow-hidden">
+        <aside class="w-80 border-r border-slate-800 flex flex-col bg-slate-950/30">
+            <div class="p-4 border-b border-slate-800 flex justify-between items-center">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-widest">市場監測</h2>
+                <span class="text-[10px] bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded italic font-mono">LIVE</span>
+            </div>
+            <div id="market-list" class="flex-1 overflow-y-auto"></div>
+        </aside>
+
+        <main class="flex-1 flex flex-col p-4 gap-4 overflow-hidden">
+            <div class="glass-panel p-4 flex flex-col gap-4">
+                <div class="flex justify-between items-center">
+                    <div class="flex items-center gap-4">
+                        <h2 id="chart-stock-name" class="text-xl font-bold">載入中...</h2>
+                        <div id="chart-stock-price" class="font-mono text-xl">--</div>
+                    </div>
+                    <div class="flex bg-slate-900 rounded-md p-1 border border-slate-700">
+                        <button onclick="setChartRange(50)" class="range-btn px-3 py-1 text-xs rounded active bg-cyan-600">50根</button>
+                        <button onclick="setChartRange(100)" class="range-btn px-3 py-1 text-xs rounded">100根</button>
+                        <button onclick="setChartRange(200)" class="range-btn px-3 py-1 text-xs rounded">200根</button>
+                    </div>
+                </div>
+                <div id="chart-wrapper">
+                    <canvas id="main-chart"></canvas>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 flex-1 overflow-hidden">
+                <div class="glass-panel flex flex-col overflow-hidden">
+                    <div class="p-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/50">
+                        <span class="text-xs font-bold text-slate-300 uppercase tracking-tighter">
+                            <i class="fa-solid fa-bullhorn mr-2 text-cyan-400"></i>即時財經訊號
+                        </span>
+                        <span class="text-[10px] text-slate-500 font-mono">AI 推薦</span>
+                    </div>
+                    <div id="news-container" class="p-3 flex flex-col gap-2 overflow-y-auto"></div>
+                </div>
+                
+                <div class="glass-panel p-4 overflow-hidden flex flex-col">
+                    <span class="text-xs font-bold text-slate-400 uppercase mb-3 block">我的投資組合</span>
+                    <div id="portfolio-container" class="flex-1 flex flex-col gap-3 overflow-y-auto"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <footer class="h-24 border-t border-slate-800 bg-slate-950 px-6 flex items-center justify-between">
+        <div id="active-stock-info" class="flex items-center gap-4">
+            <div class="flex flex-col">
+                <span class="text-slate-500 text-[10px] uppercase">當前選擇</span>
+                <span id="target-stock-label" class="font-bold text-cyan-400 text-lg leading-tight">---</span>
+            </div>
+            
+            <div class="flex items-center gap-3 ml-4 bg-slate-900 p-2 rounded-lg border border-slate-800">
+                <span class="text-[10px] text-slate-500 uppercase">交易數量</span>
+                <input type="number" id="trade-qty" value="10" min="1" class="w-24 bg-transparent text-white font-mono outline-none text-center text-lg">
+            </div>
+        </div>
+
+        <div class="flex gap-3">
+            <div class="flex flex-col gap-1">
+                <button onclick="preHandleTrade('sell')" class="btn-action px-6 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-lg text-sm">賣出</button>
+                <button onclick="handleAllOut()" class="btn-action px-6 py-1 bg-rose-900/50 hover:bg-rose-800 border border-rose-700 text-rose-200 font-bold rounded-lg text-[10px] uppercase tracking-tighter">全倉賣出 (All Out)</button>
+            </div>
+            <div class="w-[1px] bg-slate-800 mx-2 h-12 self-center"></div>
+            <div class="flex flex-col gap-1">
+                <button onclick="preHandleTrade('buy')" class="btn-action px-6 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-sm">買入</button>
+                <button onclick="handleAllIn()" class="btn-action px-6 py-1 bg-emerald-900/50 hover:bg-emerald-800 border border-emerald-700 text-emerald-200 font-bold rounded-lg text-[10px] uppercase tracking-tighter">全倉買入 (All In)</button>
+            </div>
+        </div>
+    </footer>
+
+    <div id="trade-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] hidden items-center justify-center opacity-0 transition-opacity duration-300">
+        <div class="glass-panel p-6 w-96 max-w-[90%] flex flex-col gap-4 transform scale-95 transition-transform duration-300 shadow-2xl border border-slate-600" id="trade-modal-content">
+            <h3 id="modal-title" class="text-xl font-bold border-b border-slate-700 pb-2">交易確認</h3>
+            <div id="modal-warning" class="text-rose-400 font-bold text-center animate-pulse-warning text-lg tracking-widest bg-rose-950/30 py-2 rounded-lg border border-rose-900/50 hidden">分析好再買喎，不虧才是賺</div>
+            <div id="modal-body" class="flex flex-col gap-3 text-sm text-slate-300 bg-slate-900/50 p-4 rounded-lg"></div>
+            <div class="flex gap-3 mt-2">
+                <button onclick="closeModal()" class="flex-1 py-2.5 bg-slate-700 hover:bg-slate-600 rounded-lg font-bold transition text-slate-200 border border-slate-600">取消</button>
+                <button id="modal-confirm-btn" disabled class="flex-1 py-2.5 rounded-lg font-bold transition text-white shadow-lg btn-disabled">等待中 (5s)</button>
+            </div>
+            <div class="text-[10px] text-center text-slate-500 italic">倒數結束後將自動成交，請仔細分析數據。</div>
+        </div>
+    </div>
+
+    <script>
+        // ================= 股票背景資料 (封面用) =================
+        const STOCK_PROFILES = {
+            'TECH': { icon: 'fa-microchip', desc: '專注於量子計算與次世代AI處理器的科技巨頭。研發投入極高，產品發表常引發市場劇烈震盪，具備極高成長潛力與高風險。' },
+            'AUTO': { icon: 'fa-car', desc: '全球領先的新能源與自動駕駛汽車製造商。目前面臨傳統車廠轉型競爭，其電池技術的安全測試與產能為市場焦點。' },
+            'BIO': { icon: 'fa-dna', desc: '致力於基因編輯與革命性靶向藥物的生技先鋒。新藥臨床試驗的結果（如FDA批准）將決定該公司是狂飆還是暴跌。' },
+            'GOLD': { icon: 'fa-coins', desc: '追蹤全球實體黃金價格的指數基金。作為傳統避險資產，在面臨地緣政治風險或經濟不穩定時，是資金避風港首選，走勢相對平穩。' },
+            'CHIP': { icon: 'fa-memory', desc: '掌握全球70%高階晶片代工產能的半導體霸主。為現代科技業的基石，容易受地緣政治、天災與全球供應鏈影響。' }
+        };
+
+        const newsEvents = [
+            // ... 原有的新聞保持不變 ...
+
+            // 新增 TECH (矩陣科技) 相關
+            { title: "矩陣科技發布新一代AI運算平台，性能提升40%", impact: 'TECH', strength: 0.10, type: 'good', label: '突破' },
+            { title: "大型科技基金增持矩陣科技股份", impact: 'TECH', strength: 0.08, type: 'good', label: '利多' },
+            { title: "矩陣科技宣布與國際雲服務商建立戰略合作", impact: 'TECH', strength: 0.11, type: 'good', label: '合作' },
+            { title: "AI需求爆發，矩陣科技訂單排至明年", impact: 'TECH', strength: 0.16, type: 'good', label: '爆單' },
+            { title: "矩陣科技研發支出大增，短期盈利承壓", impact: 'TECH', strength: -0.06, type: 'neutral', label: '波動' },
+            { title: "主要競爭對手發布更低價產品", impact: 'TECH', strength: -0.07, type: 'bad', label: '壓力' },
+            { title: "資料外洩事件引發市場對矩陣科技安全性的疑慮", impact: 'TECH', strength: -0.12, type: 'bad', label: '危機' },
+            { title: "監管機構對AI算法展開審查", impact: 'TECH', strength: -0.05, type: 'neutral', label: '監管' },
+            { title: "矩陣科技宣布回購股票計畫", impact: 'TECH', strength: 0.09, type: 'good', label: '回購' },
+            { title: "新晶片研發延遲，矩陣科技股價短線回落", impact: 'TECH', strength: -0.09, type: 'bad', label: '延遲' },
+
+            // 新增 AUTO (未來動力) 相關
+            { title: "未來動力推出全自動駕駛系統Beta版", impact: 'AUTO', strength: 0.14, type: 'good', label: '突破' },
+            { title: "全球電動車需求持續上升，未來動力產能全開", impact: 'AUTO', strength: 0.12, type: 'good', label: '需求' },
+            { title: "未來動力宣布建設新電池工廠", impact: 'AUTO', strength: 0.09, type: 'good', label: '擴產' },
+            { title: "大型車企與未來動力合作開發電動平台", impact: 'AUTO', strength: 0.11, type: 'good', label: '合作' },
+            { title: "鋰電池原材料價格大幅上漲", impact: 'AUTO', strength: -0.08, type: 'bad', label: '成本' },
+            { title: "自動駕駛事故引發監管關注", impact: 'AUTO', strength: -0.10, type: 'bad', label: '事故' },
+            { title: "多國政府增加新能源車補貼", impact: 'AUTO', strength: 0.13, type: 'good', label: '政策' },
+            { title: "未來動力季度銷量低於市場預期", impact: 'AUTO', strength: -0.07, type: 'bad', label: '失望' },
+            { title: "電池技術突破，續航里程提升30%", impact: 'AUTO', strength: 0.15, type: 'good', label: '突破' },
+            { title: "傳統車企降價競爭搶占市場", impact: 'AUTO', strength: -0.06, type: 'neutral', label: '競爭' },
+                        // 新增 BIO (生醫核心) 相關
+            { title: "生醫核心癌症藥物獲得FDA快速審批資格", impact: 'BIO', strength: 0.20, type: 'good', label: '重大' },
+            { title: "疫苗技術取得突破性研究成果", impact: 'BIO', strength: 0.16, type: 'good', label: '突破' },
+            { title: "生醫核心與大型製藥公司成立聯合研發中心", impact: 'BIO', strength: 0.12, type: 'good', label: '合作' },
+            { title: "基因療法研究結果優於預期", impact: 'BIO', strength: 0.18, type: 'good', label: '成功' },
+            { title: "藥物審批程序延後", impact: 'BIO', strength: -0.10, type: 'bad', label: '延遲' },
+            { title: "研究成本上升，季度虧損擴大", impact: 'BIO', strength: -0.08, type: 'neutral', label: '財報' },
+            { title: "競爭藥物上市搶占市場", impact: 'BIO', strength: -0.12, type: 'bad', label: '競爭' },
+            { title: "生醫核心收購一家生物技術初創公司", impact: 'BIO', strength: 0.09, type: 'good', label: '併購' },
+            { title: "臨床試驗出現安全性問題", impact: 'BIO', strength: -0.20, type: 'bad', label: '風險' },
+            { title: "全球醫療需求增加推動醫藥股上漲", impact: 'BIO', strength: 0.07, type: 'good', label: '需求' },
+
+            // 新增 CHIP (半導大師) 相關
+            { title: "AI晶片需求暴增，半導大師訂單滿載", impact: 'CHIP', strength: 0.15, type: 'good', label: '爆單' },
+            { title: "全球晶片短缺再度出現", impact: 'CHIP', strength: 0.11, type: 'good', label: '供需' },
+            { title: "半導大師宣布投資新晶圓廠", impact: 'CHIP', strength: 0.10, type: 'good', label: '擴產' },
+            { title: "政府推出半導體補貼計畫", impact: 'CHIP', strength: 0.12, type: 'good', label: '政策' },
+            { title: "晶片庫存過剩引發市場擔憂", impact: 'CHIP', strength: -0.09, type: 'bad', label: '庫存' },
+            { title: "先進製程技術取得突破", impact: 'CHIP', strength: 0.14, type: 'good', label: '突破' },
+            { title: "設備供應延遲影響產能", impact: 'CHIP', strength: -0.07, type: 'neutral', label: '供應' },
+            { title: "大型科技公司轉單其他代工廠", impact: 'CHIP', strength: -0.11, type: 'bad', label: '轉單' },
+            { title: "半導體出口限制政策升級", impact: 'CHIP', strength: -0.13, type: 'bad', label: '政策' },
+            { title: "AI晶片市場規模預計翻倍成長", impact: 'CHIP', strength: 0.16, type: 'good', label: '前景' },
+
+            // 新增 全市場 (all) 相關
+            { title: "全球央行暗示將啟動降息周期", impact: 'all', strength: 0.05, type: 'good', label: '利多' },
+            { title: "主要股市創下歷史新高", impact: 'all', strength: 0.06, type: 'good', label: '牛市' },
+            { title: "全球經濟增長預測上調", impact: 'all', strength: 0.04, type: 'good', label: '樂觀' },
+            { title: "大型對沖基金大量進場買股", impact: 'all', strength: 0.03, type: 'good', label: '資金' },
+            { title: "全球金融市場波動率上升", impact: 'all', strength: -0.03, type: 'neutral', label: '震盪' },
+            { title: "地緣政治衝突升級引發市場恐慌", impact: 'all', strength: -0.06, type: 'bad', label: '恐慌' },
+            { title: "全球經濟衰退擔憂加劇", impact: 'all', strength: -0.05, type: 'bad', label: '衰退' },
+            { title: "主要國家推出刺激經濟計畫", impact: 'all', strength: 0.04, type: 'good', label: '刺激' },
+            { title: "美元大幅升值影響全球資金流向", impact: 'all', strength: -0.02, type: 'neutral', label: '匯率' },
+            { title: "市場避險情緒升溫，資金流向黃金", impact: 'all', strength: -0.04, type: 'bad', label: '避險' },
+        ];
+
+        // 原本變數
+        let gameTime = new Date(2024, 0, 1, 9, 0, 0);
+        let gameSpeed = 1; 
+        let currentRangeCandles = 50;
+        let selectedStockId = 'TECH';
+        const K_INTERVAL = 10;
+        let tradeCountdownInterval;
+        let pendingTrade = null;
+        
+        const STOCKS = [
+            { id: 'TECH', name: '矩陣科技', price: 150, history: [], volatility: 0.015, trend: 0.0005 },
+            { id: 'AUTO', name: '未來動力', price: 80, history: [], volatility: 0.025, trend: -0.0002 },
+            { id: 'BIO', name: '生醫核心', price: 45, history: [], volatility: 0.04, trend: 0.001 },
+            { id: 'GOLD', name: '避險黃金', price: 200, history: [], volatility: 0.003, trend: 0 },
+            { id: 'CHIP', name: '半導大師', price: 120, history: [], volatility: 0.02, trend: 0.0008 }
+        ];
+
+        let player = { cash: 10000, portfolio: {} };
+        let currentCandles = {};
+
+        // ================= 封面初始化邏輯 =================
+        function initCover() {
+            const grid = document.getElementById('cover-stock-grid');
+            grid.innerHTML = STOCKS.map(s => {
+                const profile = STOCK_PROFILES[s.id];
+                return `
+                    <div onclick="openCoverModal('${s.id}')" class="cover-card glass-panel p-5 cursor-pointer flex flex-col gap-3 group">
+                        <div class="flex justify-between items-start">
+                            <div class="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center text-cyan-400 group-hover:bg-cyan-900 group-hover:text-cyan-300 transition-colors">
+                                <i class="fa-solid ${profile.icon} text-xl"></i>
+                            </div>
+                            <span class="text-[10px] font-mono bg-slate-800 text-slate-300 px-2 py-1 rounded border border-slate-700">${s.id}</span>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-bold text-white mb-1 group-hover:text-cyan-400 transition-colors">${s.name}</h3>
+                            <p class="text-xs text-slate-400 line-clamp-2">${profile.desc}</p>
+                        </div>
+                        <div class="mt-auto pt-3 border-t border-slate-800/50 flex justify-between items-center text-xs">
+                            <span class="text-slate-500">初始發行價</span>
+                            <span class="font-mono text-emerald-400">$${s.price.toFixed(2)}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openCoverModal(stockId) {
+            const stock = STOCKS.find(s => s.id === stockId);
+            const profile = STOCK_PROFILES[stockId];
+            
+            document.getElementById('cover-modal-id').innerText = stock.id;
+            document.getElementById('cover-modal-name').innerText = stock.name;
+            document.getElementById('cover-modal-desc').innerText = profile.desc;
+            
+            // 篩選出該股票與大盤的新聞
+            const relatedNews = newsEvents.filter(n => n.impact === stockId || n.impact === 'all');
+            const newsHtml = relatedNews.map(n => {
+                const isGood = n.type === 'good';
+                const isBad = n.type === 'bad';
+                const tagColor = isGood ? 'text-rose-400 bg-rose-500/10' : (isBad ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-400 bg-slate-500/10');
+                return `
+                    <div class="p-2 bg-slate-950/50 rounded border border-slate-800/50 flex justify-between items-center text-sm">
+                        <span class="text-slate-300 truncate pr-2">${n.title}</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded font-bold whitespace-nowrap ${tagColor}">${n.label}</span>
+                    </div>
+                `;
+            }).join('');
+            
+            document.getElementById('cover-modal-news').innerHTML = newsHtml || '<div class="text-slate-500 text-sm italic">目前無特殊情報。</div>';
+
+            const modal = document.getElementById('cover-stock-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => { 
+                modal.classList.remove('opacity-0'); 
+                document.getElementById('cover-modal-content').classList.remove('scale-95'); 
+            }, 10);
+        }
+
+        function closeCoverModal() {
+            const modal = document.getElementById('cover-stock-modal');
+            modal.classList.add('opacity-0');
+            document.getElementById('cover-modal-content').classList.add('scale-95');
+            setTimeout(() => { 
+                modal.classList.add('hidden'); 
+                modal.classList.remove('flex'); 
+            }, 300);
+        }
+
+        function startGame() {
+            const cover = document.getElementById('intro-cover');
+            cover.classList.add('opacity-0');
+            setTimeout(() => {
+                cover.classList.add('hidden');
+                initGame(); // 開始遊戲邏輯
+            }, 700);
+        }
+
+        // ================= 原本的遊戲邏輯 =================
+        function initGame() {
+            STOCKS.forEach(s => {
+                let p = s.price;
+                for (let i = 0; i < 500; i++) {
+                    const change = (Math.random() - 0.5 + s.trend) * s.volatility;
+                    const open = p;
+                    const close = p * (1 + change);
+                    s.history.push({ 
+                        open, 
+                        high: Math.max(open, close) * (1 + Math.random() * 0.005), 
+                        low: Math.min(open, close) * (1 - Math.random() * 0.005), 
+                        close, 
+                        time: new Date(2023, 11, 31, 9, i * K_INTERVAL) 
+                    });
+                    p = close;
+                }
+                s.price = p;
+                currentCandles[s.id] = { open: p, high: p, low: p, close: p };
+            });
+            renderMarket();
+            renderPortfolio();
+            updateChart();
+            gameLoop();
+        }
+
+        function gameLoop() {
+            if (gameSpeed > 0) {
+                updateGameTime();
+                updatePrices();
+                if (Math.random() < 0.02 * gameSpeed) triggerNews(); 
+                renderMarket();
+                updateChart();
+                updateStats();
+            }
+            setTimeout(gameLoop, 1000); 
+        }
+
+        function updateGameTime() {
+            const oldTotalMinutes = Math.floor(gameTime.getTime() / (1000 * 60));
+            gameTime.setMinutes(gameTime.getMinutes() + gameSpeed);
+            const newTotalMinutes = Math.floor(gameTime.getTime() / (1000 * 60));
+            
+            document.getElementById('game-date').innerText = 
+                `${gameTime.getFullYear()}-${String(gameTime.getMonth() + 1).padStart(2, '0')}-${String(gameTime.getDate()).padStart(2, '0')} ${String(gameTime.getHours()).padStart(2, '0')}:${String(gameTime.getMinutes()).padStart(2, '0')}`;
+            
+            if (Math.floor(newTotalMinutes / K_INTERVAL) > Math.floor(oldTotalMinutes / K_INTERVAL)) {
+                STOCKS.forEach(s => {
+                    const candle = currentCandles[s.id];
+                    s.history.push({ 
+                        open: candle.open, 
+                        high: candle.high, 
+                        low: candle.low, 
+                        close: s.price, 
+                        time: new Date(gameTime) 
+                    });
+                    currentCandles[s.id] = { open: s.price, high: s.price, low: s.price, close: s.price };
+                });
+            }
+        }
+
+        function updatePrices() {
+            STOCKS.forEach(s => {
+                const noise = (Math.random() - 0.5) * s.volatility * 0.5;
+                s.price *= (1 + noise + (s.trend / 60) * gameSpeed);
+                if (s.price < 0.1) s.price = 0.1;
+                const candle = currentCandles[s.id];
+                candle.close = s.price;
+                if (s.price > candle.high) candle.high = s.price;
+                if (s.price < candle.low) candle.low = s.price;
+            });
+        }
+
+        function triggerNews() {
+            const news = newsEvents[Math.floor(Math.random() * newsEvents.length)];
+            const changeTag = news.type === 'good' ? `[↑ ${news.label}]` : (news.type === 'bad' ? `[↓ ${news.label}]` : '[─ 持平]');
+            const colorClass = news.type === 'good' ? 'text-rose-400 bg-rose-500/10' : (news.type === 'bad' ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-400 bg-slate-500/10');
+            const targetName = news.impact === 'all' ? '市場整體' : STOCKS.find(st => st.id === news.impact).name;
+
+            if (news.impact === 'all') {
+                STOCKS.forEach(s => s.price *= (1 + news.strength));
+            } else {
+                const s = STOCKS.find(st => st.id === news.impact);
+                if (s) s.price *= (1 + news.strength);
+            }
+            
+            const container = document.getElementById('news-container');
+            const div = document.createElement('div');
+            div.className = `news-item p-3 rounded-lg border border-slate-800 bg-slate-900/40 flex flex-col gap-1`;
+            div.innerHTML = `
+                <div class="flex justify-between items-center">
+                    <span class="text-[10px] font-mono text-slate-500">${String(gameTime.getHours()).padStart(2, '0')}:${String(gameTime.getMinutes()).padStart(2, '0')} - ${targetName}</span>
+                    <span class="text-[10px] px-2 py-0.5 rounded font-bold ${colorClass}">${changeTag}</span>
+                </div>
+                <div class="text-sm text-slate-200 leading-snug">${news.title}</div>
+            `;
+            container.prepend(div);
+            if (container.children.length > 15) container.lastChild.remove();
+        }
+
+        function renderMarket() {
+            const list = document.getElementById('market-list');
+            list.innerHTML = STOCKS.map(s => {
+                const lastClose = s.history[s.history.length-1].close;
+                const change = ((s.price - lastClose) / lastClose) * 100;
+                return `
+                    <div onclick="selectStock('${s.id}')" class="p-4 border-b border-slate-800 hover:bg-slate-900 cursor-pointer transition ${selectedStockId === s.id ? 'bg-slate-900 border-l-4 border-l-cyan-500' : ''}">
+                        <div class="flex justify-between mb-1">
+                            <span class="font-bold text-sm">${s.name}</span>
+                            <span class="font-mono text-sm ${change >= 0 ? 'text-rose-400' : 'text-emerald-400'}">${change >= 0 ? '▲' : '▼'} ${Math.abs(change).toFixed(2)}%</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-[10px] font-mono text-slate-500">${s.id}</span>
+                            <span class="font-mono text-white">$${s.price.toFixed(2)}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            const sel = STOCKS.find(s => s.id === selectedStockId);
+            document.getElementById('target-stock-label').innerText = `${sel.name} (${sel.id})`;
+        }
+
+        function renderPortfolio() {
+            const container = document.getElementById('portfolio-container');
+            const entries = Object.entries(player.portfolio).filter(([_, data]) => data.qty > 0);
+            if (entries.length === 0) {
+                container.innerHTML = `<div class="flex-1 flex items-center justify-center text-slate-600 text-xs italic">尚無持股部位</div>`;
+                return;
+            }
+            container.innerHTML = entries.map(([id, data]) => {
+                const s = STOCKS.find(st => st.id === id);
+                const profit = (s.price - data.avgPrice) * data.qty;
+                return `
+                    <div class="flex justify-between items-center bg-slate-900/80 p-3 rounded-lg border border-slate-800">
+                        <div>
+                            <div class="text-xs font-bold text-slate-200">${s.name}</div>
+                            <div class="text-[10px] text-slate-500">${data.qty} 股 | 均價 $${data.avgPrice.toFixed(2)}</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-xs font-mono text-white">$${(s.price * data.qty).toFixed(2)}</div>
+                            <div class="text-[10px] font-mono ${profit >= 0 ? 'text-rose-400' : 'text-emerald-400'}">
+                                ${profit >= 0 ? '+' : ''}${profit.toFixed(2)} (${((profit/(data.avgPrice*data.qty))*100).toFixed(1)}%)
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateStats() {
+            let stockValue = 0;
+            Object.entries(player.portfolio).forEach(([id, data]) => {
+                const s = STOCKS.find(st => st.id === id);
+                stockValue += s.price * data.qty;
+            });
+            const netWorth = player.cash + stockValue;
+            document.getElementById('cash-display').innerText = `$${player.cash.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+            document.getElementById('networth-display').innerText = `$${netWorth.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+            renderPortfolio();
+        }
+
+        function updateChart() {
+            const canvas = document.getElementById('main-chart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const wrapper = document.getElementById('chart-wrapper');
+            canvas.width = wrapper.clientWidth;
+            canvas.height = wrapper.clientHeight;
+            const stock = STOCKS.find(s => s.id === selectedStockId);
+            const liveCandle = currentCandles[selectedStockId];
+            document.getElementById('chart-stock-name').innerText = stock.name;
+            document.getElementById('chart-stock-price').innerText = `$${stock.price.toFixed(2)}`;
+            const lastK = stock.history[stock.history.length-1];
+            const isUp = stock.price >= (lastK?.close || stock.price);
+            document.getElementById('chart-stock-price').className = `font-mono text-xl ${isUp ? 'text-rose-400' : 'text-emerald-400'}`;
+            const data = [...stock.history.slice(-currentRangeCandles + 1), { ...liveCandle, time: gameTime }];
+            const maxH = Math.max(...data.map(d => d.high)) * 1.01;
+            const minL = Math.min(...data.map(d => d.low)) * 0.99;
+            const range = maxH - minL;
+            const candleWidth = (canvas.width / data.length) * 0.7;
+            const candleGap = (canvas.width / data.length) * 0.3;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = '#1e293b';
+            for(let i=0; i<5; i++) {
+                const y = (canvas.height / 4) * i;
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+            }
+            data.forEach((d, i) => {
+                const x = i * (candleWidth + candleGap) + candleGap/2;
+                const getY = (val) => canvas.height - ((val - minL) / range) * canvas.height;
+                const oY = getY(d.open), cY = getY(d.close), hY = getY(d.high), lY = getY(d.low);
+                const color = d.close >= d.open ? '#f43f5e' : '#10b981';
+                ctx.strokeStyle = color; ctx.fillStyle = color;
+                ctx.beginPath(); ctx.moveTo(x + candleWidth/2, hY); ctx.lineTo(x + candleWidth/2, lY); ctx.stroke();
+                ctx.fillRect(x, Math.min(oY, cY), candleWidth, Math.max(Math.abs(cY - oY), 1));
+            });
+        }
+
+        function setGameSpeed(s) {
+            gameSpeed = s;
+            document.querySelectorAll('[id^="speed-"]').forEach(btn => btn.classList.remove('bg-cyan-600', 'active'));
+            document.getElementById('speed-' + s).classList.add('bg-cyan-600', 'active');
+        }
+
+        function setChartRange(r) {
+            currentRangeCandles = r;
+            document.querySelectorAll('.range-btn').forEach(btn => btn.classList.remove('bg-cyan-600', 'active'));
+            event.target.classList.add('bg-cyan-600', 'active');
+            updateChart();
+        }
+
+        function selectStock(id) {
+            selectedStockId = id;
+            renderMarket();
+            updateChart();
+        }
+
+        function preHandleTrade(type) {
+            const qtyInput = document.getElementById('trade-qty');
+            const qty = Math.abs(parseInt(qtyInput.value)) || 0;
+            if (qty <= 0) return;
+            openModal(type, qty, false);
+        }
+
+        function handleAllIn() {
+            const stock = STOCKS.find(s => s.id === selectedStockId);
+            const maxQty = Math.floor(player.cash / stock.price);
+            if (maxQty <= 0) { notify("❌ 現金不足", "error"); return; }
+            document.getElementById('trade-qty').value = maxQty;
+            openModal('buy', maxQty, true);
+        }
+
+        function handleAllOut() {
+            const p = player.portfolio[selectedStockId];
+            if (!p || p.qty <= 0) { notify("❌ 無持股", "error"); return; }
+            document.getElementById('trade-qty').value = p.qty;
+            openModal('sell', p.qty, true);
+        }
+
+        function openModal(type, qty, isAll) {
+            const stock = STOCKS.find(s => s.id === selectedStockId);
+            const cost = qty * stock.price;
+
+            if (type === 'buy' && player.cash < cost) { notify(`❌ 現金不足`, 'error'); return; }
+            if (type === 'sell') {
+                const p = player.portfolio[stock.id];
+                if (!p || p.qty < qty) { notify(`❌ 持股不足`, 'error'); return; }
+            }
+
+            pendingTrade = { type, qty };
+
+            const modal = document.getElementById('trade-modal');
+            const title = document.getElementById('modal-title');
+            const warning = document.getElementById('modal-warning');
+            const body = document.getElementById('modal-body');
+            
+            let bodyHTML = '';
+
+            if (type === 'buy') {
+                warning.classList.remove('hidden');
+                warning.classList.add('block');
+                title.innerText = isAll ? '全倉買入確認 (All In)' : '單筆買入確認';
+                title.className = 'text-xl font-bold border-b border-emerald-900 pb-2 text-emerald-400';
+                bodyHTML = `
+                    <div class="flex justify-between items-center"><span class="text-slate-500">標的</span> <span class="font-bold text-white text-base">${stock.name}</span></div>
+                    <div class="flex justify-between items-center"><span class="text-slate-500">數量</span> <span class="font-mono text-white">${qty} 股</span></div>
+                    <div class="flex justify-between items-center border-t border-slate-700 pt-3 mt-1">
+                        <span class="text-slate-400">總支出預計</span> <span class="font-mono text-rose-400 font-bold text-lg">$${cost.toFixed(2)}</span>
+                    </div>
+                `;
+            } else {
+                warning.classList.add('hidden');
+                title.innerText = isAll ? '全倉賣出確認 (All Out)' : '單筆賣出確認';
+                title.className = 'text-xl font-bold border-b border-rose-900 pb-2 text-rose-400';
+                
+                const p = player.portfolio[stock.id];
+                const profit = (stock.price - p.avgPrice) * qty;
+                const profitPct = ((stock.price - p.avgPrice) / p.avgPrice) * 100;
+                
+                bodyHTML = `
+                    <div class="flex justify-between items-center"><span class="text-slate-500">標的</span> <span class="font-bold text-white text-base">${stock.name}</span></div>
+                    <div class="flex justify-between items-center"><span class="text-slate-500">賣出數量</span> <span class="font-mono text-white">${qty} 股</span></div>
+                    <div class="flex justify-between border-t border-slate-700 pt-2"><span class="text-slate-500">買入均價</span> <span class="font-mono">$${p.avgPrice.toFixed(2)}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">目前市價</span> <span class="font-mono">$${stock.price.toFixed(2)}</span></div>
+                    <div class="flex justify-between items-center border-t border-slate-700 pt-3 mt-1 bg-slate-950/50 p-2 rounded">
+                        <span class="text-slate-400">預計損益</span> 
+                        <span class="font-mono font-bold text-lg ${profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
+                            ${profit >= 0 ? '+' : ''}$${profit.toFixed(2)} (${profitPct.toFixed(2)}%)
+                        </span>
+                    </div>
+                `;
+            }
+
+            body.innerHTML = bodyHTML;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => { modal.classList.remove('opacity-0'); document.getElementById('trade-modal-content').classList.remove('scale-95'); }, 10);
+
+            startModalTimer(type);
+        }
+
+        function closeModal() {
+            clearInterval(tradeCountdownInterval);
+            pendingTrade = null;
+            const modal = document.getElementById('trade-modal');
+            modal.classList.add('opacity-0');
+            document.getElementById('trade-modal-content').classList.add('scale-95');
+            setTimeout(() => { modal.classList.add('hidden'); modal.classList.remove('flex'); }, 300);
+        }
+
+        function startModalTimer(type) {
+            const btn = document.getElementById('modal-confirm-btn');
+            clearInterval(tradeCountdownInterval);
+            btn.onclick = null; 
+
+            if (type === 'sell') {
+                btn.disabled = false;
+                btn.innerText = "立即賣出";
+                btn.className = "flex-1 py-2.5 rounded-lg font-bold transition text-white shadow-lg bg-rose-600 hover:bg-rose-500";
+                btn.onclick = confirmModalTrade; 
+            } else {
+                let timeLeft = 5;
+                btn.disabled = true;
+                btn.className = "flex-1 py-2.5 rounded-lg font-bold transition text-white shadow-lg btn-disabled";
+                btn.innerText = `冷靜分析中 (${timeLeft}s)`;
+
+                tradeCountdownInterval = setInterval(() => {
+                    timeLeft--;
+                    if (timeLeft <= 0) {
+                        clearInterval(tradeCountdownInterval);
+                        btn.disabled = false;
+                        btn.innerText = "自動買入中...";
+                        btn.className = "flex-1 py-2.5 rounded-lg font-bold transition text-white shadow-lg bg-emerald-600";
+                        setTimeout(() => confirmModalTrade(), 500);
+                    } else {
+                        btn.innerText = `冷靜分析中 (${timeLeft}s)`;
+                    }
+                }, 1000);
+            }
+        }
+
+        function confirmModalTrade() {
+            if (!pendingTrade) return;
+            executeTrade(pendingTrade.type, pendingTrade.qty);
+            closeModal();
+        }
+
+        function executeTrade(type, qty) {
+            const stock = STOCKS.find(s => s.id === selectedStockId);
+            const cost = qty * stock.price;
+
+            if (type === 'buy') {
+                if (player.cash >= cost) {
+                    player.cash -= cost;
+                    if (!player.portfolio[stock.id]) player.portfolio[stock.id] = { qty: 0, avgPrice: 0 };
+                    const p = player.portfolio[stock.id];
+                    p.avgPrice = ((p.avgPrice * p.qty) + cost) / (p.qty + qty);
+                    p.qty += qty;
+                    notify(`✅ 成功買入 ${qty} 股 ${stock.name}`, 'success');
+                }
+            } else {
+                const p = player.portfolio[stock.id];
+                if (p && p.qty >= qty) {
+                    player.cash += cost;
+                    p.qty -= qty;
+                    notify(`💰 成功賣出 ${qty} 股 ${stock.name}`, 'info');
+                }
+            }
+            updateStats();
+        }
+
+        function notify(msg, type) {
+            const div = document.createElement('div');
+            div.className = `fixed top-10 left-1/2 -translate-x-1/2 px-8 py-3 rounded-xl font-bold shadow-2xl z-[500] transition-all transform animate-bounce ${type === 'success' ? 'bg-emerald-500 text-white' : (type === 'error' ? 'bg-rose-500 text-white' : 'bg-cyan-500 text-white')}`;
+            div.innerText = msg;
+            document.body.appendChild(div);
+            setTimeout(() => { div.style.opacity = '0'; setTimeout(() => div.remove(), 500); }, 2000);
+        }
+
+        // 載入頁面時，改為初始化「封面」而非直接開始遊戲
+        window.onload = initCover;
+    </script>
+</body>
+</html>
